@@ -145,11 +145,15 @@ export async function remind(db: Db, me: Me, jobId: string, tell: Tell = quiet) 
   await log(db, jobId, me, `reminded ${(await relative(db, me, job.assigneeId)).name}`);
   await nudge(db, me, job, job.assigneeId, 'reminded', tell);
 }
-/** Unread nudges about jobs that are still open and still theirs. */
+/** The latest unread nudge for each job that is still open and still theirs. */
 export function listNudges(db: Db, me: Me): Promise<Nudge[]> {
   return db.query<Nudge>(
-    `SELECT n.id, n.job_id AS "jobId", j.title, n.from_member AS "fromId", n.kind FROM nudges n JOIN jobs j ON j.id = n.job_id
-     WHERE n.to_member = $1 AND n.seen_at IS NULL AND j.status <> 'done' AND j.assignee_id = $1 ORDER BY n.created_at DESC LIMIT 5`, [me.id]);
+    `SELECT id, "jobId", title, "fromId", kind FROM (
+       SELECT DISTINCT ON (n.job_id) n.id, n.job_id AS "jobId", j.title, n.from_member AS "fromId", n.kind, n.created_at
+       FROM nudges n JOIN jobs j ON j.id = n.job_id
+       WHERE n.to_member = $1 AND n.seen_at IS NULL AND j.status <> 'done' AND j.assignee_id = $1
+       ORDER BY n.job_id, n.created_at DESC) latest
+     ORDER BY created_at DESC LIMIT 5`, [me.id]);
 }
 export async function dismissNudge(db: Db, me: Me, nudgeId: unknown) {
   // Clears every nudge about the same job, so one tap is enough.

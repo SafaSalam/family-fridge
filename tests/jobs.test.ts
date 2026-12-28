@@ -36,7 +36,7 @@ it('reminds once an hour, and one tap clears it', async () => {
   await expect(remind(db, mum, job.id)).rejects.toThrow('less than an hour');
   await expect(remind(db, dad, job.id)).rejects.toThrow('yours');
   const nudges = await listNudges(db, dad);
-  expect(nudges.map((n) => n.kind)).toEqual(['reminded', 'asked']);
+  expect(nudges.map((n) => n.kind)).toEqual(['reminded']);
   await dismissNudge(db, dad, nudges[0].id);
   expect(await listNudges(db, dad)).toEqual([]);
 });
