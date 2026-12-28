@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { FridgeState, Member } from '@/lib/types';
 import { ApiError, api } from './api';
+import { restorePhone } from './phone';
 
 interface Fridge extends FridgeState {
   refresh: () => Promise<void>;
@@ -47,6 +48,9 @@ export function FridgeProvider({ children }: { children: ReactNode }) {
     document.addEventListener('visibilitychange', tick);
     return () => { clearInterval(timer); document.removeEventListener('visibilitychange', tick); };
   }, [refresh]);
+
+  const signedIn = state?.me.id;
+  useEffect(() => { if (signedIn) restorePhone().catch(() => {}); }, [signedIn]);
 
   useEffect(() => {
     if (!message) return;

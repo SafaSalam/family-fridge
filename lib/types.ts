@@ -17,5 +17,5 @@ export interface JobEvent { id: number; memberId: string | null; text: string; c
 export interface Nudge { id: string; jobId: string; title: string; fromId: string | null; kind: 'asked' | 'reminded' }
 export interface FridgeState {
   family: { name: string; inviteCode: string; roundup: boolean };
-  me: Member; members: Member[]; jobs: Job[]; nudges: Nudge[]; pushKey: string | null;
+  me: Member; members: Member[]; jobs: Job[]; nudges: Nudge[]; pushKey: string;
 }

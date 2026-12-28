@@ -62,5 +62,10 @@ CREATE TABLE IF NOT EXISTS push_subscriptions (
   member_id uuid NOT NULL REFERENCES members(id) ON DELETE CASCADE,
   subscription jsonb NOT NULL
 );
+CREATE TABLE IF NOT EXISTS settings (
+  key text PRIMARY KEY,
+  value jsonb NOT NULL
+);
+ALTER TABLE families ADD COLUMN IF NOT EXISTS roundup_sent_at timestamptz;
 COMMIT;
 `;

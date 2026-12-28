@@ -6,12 +6,13 @@ import { api } from '@/components/api';
 import { useFridge } from '@/components/Fridge';
 import { Magnet } from '@/components/Magnet';
 import { Nav } from '@/components/Nav';
-import { PhoneMessages, currentSubscription } from '@/components/PhoneMessages';
+import { PhoneMessages } from '@/components/PhoneMessages';
+import { currentSubscription } from '@/components/phone';
 import { MAGNETS, type Member } from '@/lib/types';
 
 export default function FamilyPage() {
   const router = useRouter();
-  const { family, me, members, jobs, pushKey, act, say } = useFridge();
+  const { family, me, members, jobs, act, say } = useFridge();
   const finished = jobs.filter((j) => j.status === 'done').length;
 
   const [removing, setRemoving] = useState<Member | null>(null);
@@ -48,8 +49,8 @@ export default function FamilyPage() {
           <button className="text-button" onClick={() => setRemoving(null)}>Keep {removing.name}</button></div>}
         {members.length < MAGNETS.length ? <button className="button light" onClick={invite}>Invite someone</button> : <p>Every magnet is taken, so the fridge is full.</p>}
         <PhoneMessages />
-        {pushKey && <div className="setting"><div><strong id="roundup">Sunday round-up</strong><span>Every Sunday, everyone with messages on gets the open jobs.</span></div>
-          <button className="switch" role="switch" aria-checked={family.roundup} aria-labelledby="roundup" onClick={() => act(() => api('/family', 'PATCH', { roundup: !family.roundup }))}><span /></button></div>}
+        <div className="setting"><div><strong id="roundup">Sunday round-up</strong><span>Every Sunday, everyone with messages on gets the open jobs.</span></div>
+          <button className="switch" role="switch" aria-checked={family.roundup} aria-labelledby="roundup" onClick={() => act(() => api('/family', 'PATCH', { roundup: !family.roundup }))}><span /></button></div>
         {renewing ? <div className="confirm" role="group" aria-label="Make a new invite link"><strong>Make a new invite link?</strong><p>The old one stops working. If a stranger may have used it, sign out the other phones too. Your family then needs the new link to get back in.</p>
           <button className="button" onClick={() => renew(false)}>New link only</button>
           <button className="button" onClick={() => renew(true)}>New link and sign out other phones</button>

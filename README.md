@@ -26,11 +26,11 @@ The family needs one address to share, so host it. With Vercel:
 3. Deploy, open the address, start your fridge, and use **Family > Invite someone** to send everyone the link.
 4. On each phone, use the browser's **Add to Home Screen**.
 
-### Phone messages (optional)
+### Phone messages
 
-Run `npx web-push generate-vapid-keys`, then add `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` and a long random `CRON_SECRET` to the project's environment variables, and deploy again. Everyone can then turn on messages in the Family tab. iPhones only allow this after Add to Home Screen.
+Nothing to set up. Each person opens **Family**, switches on **Messages on this phone** and gets a first message to show it works. iPhones only allow this after Add to Home Screen, on iOS 16.4 or later.
 
-The Sunday round-up goes out at 13:00 UTC. Change the time in `vercel.json`.
+The Sunday round-up goes out at about 13:00 UTC. Change the time in `vercel.json`, but keep it on a Sunday (UTC).
 
 ## Good to know
 
