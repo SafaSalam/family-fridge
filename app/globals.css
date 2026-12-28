@@ -133,6 +133,11 @@ section > p { font-size: 15px; margin-top: 8px; overflow-wrap: anywhere; }
 .list span, .free span { font-size: 14px; }
 .list .is-done strong { text-decoration: line-through; }
 .list .member { gap: 14px; padding: 10px 0; }
+.member > div { flex: 1; min-width: 0; }
+.confirm { background: #fff; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+.confirm strong { font-size: 17px; }
+.center h1 { font-size: 30px; line-height: 1.1; max-width: 340px; }
+.center > p { max-width: 380px; }
 .member span { font-size: 15px; }
 .tick { flex: none; width: 48px; height: 52px; margin-left: -9px; display: grid; place-items: center; }
 .tick span { width: 30px; height: 30px; border: 2.5px solid var(--ink); border-radius: 9px; display: grid; place-items: center; color: #fff; }
