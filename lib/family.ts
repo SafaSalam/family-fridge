@@ -1,0 +1,73 @@
+import { createHash, randomBytes, randomInt } from 'node:crypto';
+import type { Db } from './db';
+import { Problem, id, oneOf, text } from './check';
+import { MAGNETS, type Me, type Member } from './types';
+
+const hash = (token: string) => createHash('sha256').update(token).digest('hex');
+const LETTERS = 'abcdefghjkmnpqrstuvwxyz23456789';
+const inviteCode = () => Array.from({ length: 12 }, () => LETTERS[randomInt(LETTERS.length)]).join('');
+
+async function signIn(db: Db, memberId: string): Promise<string> {
+  const token = randomBytes(32).toString('base64url');
+  await db.query('INSERT INTO sessions (token_hash, member_id) VALUES ($1, $2)', [hash(token), memberId]);
+  return token;
+}
+
+export async function startFamily(db: Db, input: Record<string, unknown>): Promise<string> {
+  const family = text(input.familyName, 'a name for the fridge', 40);
+  const name = text(input.name, 'your name', 24);
+  const magnet = oneOf(input.magnet, MAGNETS, 'magnet');
+  // One statement, so a family is never left without its first member.
+  const [row] = await db.query<{ id: string }>(
+    `WITH f AS (INSERT INTO families (name, invite_code) VALUES ($1, $2) RETURNING id)
+     INSERT INTO members (family_id, name, magnet) SELECT id, $3, $4 FROM f RETURNING id`,
+    [family, inviteCode(), name, magnet]);
+  return signIn(db, row.id);
+}
+
+export async function lookUpInvite(db: Db, code: string) {
+  const [family] = await db.query<{ id: string; name: string }>('SELECT id, name FROM families WHERE invite_code = $1', [code]);
+  if (!family) throw new Problem(404, 'This invite link does not work. Ask your family for a new one.');
+  return { familyId: family.id, name: family.name, members: await listMembers(db, family.id) };
+}
+
+/** Adds a new person, or signs an existing one in on another phone when memberId is given. */
+export async function joinFamily(db: Db, input: Record<string, unknown>): Promise<string> {
+  const family = await lookUpInvite(db, String(input.code ?? ''));
+  if (input.memberId) {
+    const known = family.members.find((m) => m.id === input.memberId);
+    if (!known) throw new Problem(404, 'That person is not in this family.');
+    return signIn(db, known.id);
+  }
+  const name = text(input.name, 'your name', 24);
+  const magnet = oneOf(input.magnet, MAGNETS, 'magnet');
+  const [row] = await db.query<{ id: string }>(
+    'INSERT INTO members (family_id, name, magnet) VALUES ($1, $2, $3) ON CONFLICT (family_id, magnet) DO NOTHING RETURNING id',
+    [family.familyId, name, magnet]);
+  if (!row) throw new Problem(409, 'Someone just took that magnet. Pick another one.');
+  return signIn(db, row.id);
+}
+
+export async function whoIs(db: Db, token: string | undefined): Promise<Me | null> {
+  if (!token) return null;
+  const [me] = await db.query<Me>(
+    `SELECT m.id, m.name, m.magnet, m.family_id AS "familyId" FROM sessions s JOIN members m ON m.id = s.member_id WHERE s.token_hash = $1`,
+    [hash(token)]);
+  return me ?? null;
+}
+export async function signOut(db: Db, token: string) {
+  await db.query('DELETE FROM sessions WHERE token_hash = $1', [hash(token)]);
+}
+export function listMembers(db: Db, familyId: string): Promise<Member[]> {
+  return db.query<Member>('SELECT id, name, magnet FROM members WHERE family_id = $1 ORDER BY created_at, id', [familyId]);
+}
+export async function setRoundup(db: Db, me: Me, on: unknown) {
+  if (typeof on !== 'boolean') throw new Problem(400, 'Choose on or off.');
+  await db.query('UPDATE families SET roundup = $1 WHERE id = $2', [on, me.familyId]);
+}
+/** The person with this id, but only if they are in the same family. */
+export async function relative(db: Db, me: Me, memberId: unknown): Promise<Member> {
+  const [member] = await db.query<Member>('SELECT id, name, magnet FROM members WHERE id = $1 AND family_id = $2', [id(memberId), me.familyId]);
+  if (!member) throw new Problem(404, 'That person is not in your family.');
+  return member;
+}
