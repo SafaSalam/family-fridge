@@ -1,9 +1,10 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { api } from '@/components/api';
 import { FruitPicker } from '@/components/FruitPicker';
+import { Magnet } from '@/components/Magnet';
 import type { MagnetKind } from '@/lib/types';
 
 export default function WelcomePage() {
@@ -13,6 +14,11 @@ export default function WelcomePage() {
   const [magnet, setMagnet] = useState<MagnetKind | null>('strawberry');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState<boolean | null>(null);
+  // If the check fails, show the form: saving it is checked again anyway.
+  useEffect(() => { api<{ open: boolean }>('/families').then((r) => setOpen(r.open), () => setOpen(true)); }, []);
+  if (open === null) return <main className="screen center"><p role="status">Opening the fridge…</p></main>;
+  if (!open) return <main className="screen center"><Magnet kind="strawberry" size={96} /><h1>This fridge belongs to a family</h1><p>Are you one of them? Open the invite link they sent you. Someone can find it under Family, then Invite someone.</p></main>;
   return (
     <main className="screen narrow">
       <form className="form" onSubmit={async (e) => {

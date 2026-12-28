@@ -13,7 +13,13 @@ async function signIn(db: Db, memberId: string): Promise<string> {
   return token;
 }
 
-export async function startFamily(db: Db, input: Record<string, unknown>): Promise<string> {
+/** A site belongs to the first family that uses it, unless its owner allows more. */
+export async function canStart(db: Db, allowMore = false): Promise<boolean> {
+  return allowMore || (await db.query('SELECT 1 FROM families LIMIT 1')).length === 0;
+}
+
+export async function startFamily(db: Db, input: Record<string, unknown>, allowMore = false): Promise<string> {
+  if (!await canStart(db, allowMore)) throw new Problem(403, 'This fridge already belongs to a family. Ask them for an invite link.');
   const family = text(input.familyName, 'a name for the fridge', 40);
   const name = text(input.name, 'your name', 24);
   const magnet = oneOf(input.magnet, MAGNETS, 'magnet');
@@ -64,6 +70,22 @@ export function listMembers(db: Db, familyId: string): Promise<Member[]> {
 export async function setRoundup(db: Db, me: Me, on: unknown) {
   if (typeof on !== 'boolean') throw new Problem(400, 'Choose on or off.');
   await db.query('UPDATE families SET roundup = $1 WHERE id = $2', [on, me.familyId]);
+}
+/** Makes the old invite link stop working. Can also sign out every phone except the one asking. */
+export async function newInvite(db: Db, me: Me, keep?: { token: string; endpoint: unknown }) {
+  await db.query('UPDATE families SET invite_code = $1 WHERE id = $2', [inviteCode(), me.familyId]);
+  if (!keep) return;
+  const family = 'member_id IN (SELECT id FROM members WHERE family_id = $1)';
+  await db.query(`DELETE FROM sessions WHERE ${family} AND token_hash <> $2`, [me.familyId, hash(keep.token)]);
+  await db.query(`DELETE FROM push_subscriptions WHERE ${family} AND endpoint <> $2`, [me.familyId, String(keep.endpoint ?? '')]);
+}
+/** Signs the person out everywhere and frees their jobs. The invite link changes so they cannot come straight back. */
+export async function removeMember(db: Db, me: Me, memberId: unknown) {
+  const who = await relative(db, me, memberId);
+  if (who.id === me.id) throw new Problem(400, 'You cannot remove yourself. Ask someone else in the family.');
+  await newInvite(db, me);
+  await db.query(`UPDATE jobs SET status = 'todo' WHERE assignee_id = $1 AND status = 'doing'`, [who.id]);
+  await db.query('DELETE FROM members WHERE id = $1', [who.id]);
 }
 /** The person with this id, but only if they are in the same family. */
 export async function relative(db: Db, me: Me, memberId: unknown): Promise<Member> {

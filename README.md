@@ -36,6 +36,10 @@ The Sunday round-up goes out at 13:00 UTC. Change the time in `vercel.json`.
 
 There are no passwords. Anyone with the invite link can join the family or sign in as someone in it, so only share it with family.
 
+If the link leaks, open **Family > Make a new invite link**. You can sign out every other phone at the same time. Removing a person also changes the link.
+
+Once a family has started its fridge, nobody else can start one on the same site. Set `ALLOW_NEW_FRIDGES=1` to allow more.
+
 ## Development
 
 ```bash

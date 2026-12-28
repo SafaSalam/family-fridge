@@ -10,5 +10,5 @@ export async function household() {
   return { db, mum, dad, code };
 }
 export async function stranger(db: Db): Promise<Me> {
-  return (await whoIs(db, await startFamily(db, { familyName: 'Next door', name: 'Neighbour', magnet: 'lemon' })))!;
+  return (await whoIs(db, await startFamily(db, { familyName: 'Next door', name: 'Neighbour', magnet: 'lemon' }, true)))!;
 }
