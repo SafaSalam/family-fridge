@@ -18,6 +18,6 @@ it('refuses wrong invites, unknown people and empty names', async () => {
   const { db, mum, code } = await household();
   await expect(lookUpInvite(db, 'nope')).rejects.toThrow('does not work');
   await expect(joinFamily(db, { code, memberId: mum.familyId })).rejects.toThrow('not in this family');
-  await expect(startFamily(db, { familyName: 'X', name: '  ', magnet: 'lemon' })).rejects.toThrow('Add your name');
+  await expect(startFamily(db, { familyName: 'X', name: '  ', magnet: 'lemon' }, true)).rejects.toThrow('Add your name');
   await expect(setRoundup(db, mum, 'yes')).rejects.toThrow();
 });
