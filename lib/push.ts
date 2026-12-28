@@ -3,11 +3,33 @@ import { Problem } from './check';
 import type { Tell } from './jobs';
 import type { Me } from './types';
 
-export const pushKey = () => (process.env.VAPID_PRIVATE_KEY && process.env.VAPID_PUBLIC_KEY) || null;
+interface Keys { publicKey: string; privateKey: string }
+export interface Message { title: string; body: string; url: string }
+type Subscription = { endpoint: string; keys: { p256dh: string; auth: string } };
+const known = new WeakMap<Db, Keys>();
+
+/** The keys that prove messages come from us. Made on first use and kept, because changing them silences every phone. */
+export async function pushKeys(db: Db): Promise<Keys> {
+  const { VAPID_PUBLIC_KEY: publicKey, VAPID_PRIVATE_KEY: privateKey } = process.env;
+  if (publicKey && privateKey) return { publicKey, privateKey };
+  const cached = known.get(db);
+  if (cached) return cached;
+  const read = () => db.query<{ value: Keys }>(`SELECT value FROM settings WHERE key = 'push'`);
+  let [row] = await read();
+  if (!row) {
+    const webpush = await import('web-push');
+    // Two servers starting together must agree, so the first one saved wins.
+    await db.query(`INSERT INTO settings (key, value) VALUES ('push', $1) ON CONFLICT (key) DO NOTHING`, [JSON.stringify(webpush.generateVAPIDKeys())]);
+    [row] = await read();
+  }
+  known.set(db, row.value);
+  return row.value;
+}
 
 /** Only real push services, so a made-up subscription cannot point our server somewhere else. */
 const SERVICES = /(^|\.)(googleapis\.com|push\.services\.mozilla\.com|push\.apple\.com|notify\.windows\.com)$/;
 
+/** Saves this phone. With confirm, sends it a first message so the person sees that it works. */
 export async function subscribe(db: Db, me: Me, input: Record<string, unknown>) {
   const sub = input.subscription as { endpoint?: unknown; keys?: { p256dh?: unknown; auth?: unknown } } | undefined;
   let url: URL | null = null;
@@ -19,29 +41,32 @@ export async function subscribe(db: Db, me: Me, input: Record<string, unknown>) 
   await db.query(
     `INSERT INTO push_subscriptions (endpoint, member_id, subscription) VALUES ($1, $2, $3)
      ON CONFLICT (endpoint) DO UPDATE SET member_id = $2, subscription = $3`, [clean.endpoint, me.id, JSON.stringify(clean)]);
+  if (input.confirm === true) await deliver(db, [clean], { title: 'Messages are on', body: `${me.name}, this is how the fridge will reach you.`, url: '/' });
 }
 export async function unsubscribe(db: Db, endpoint: unknown) {
   await db.query('DELETE FROM push_subscriptions WHERE endpoint = $1', [String(endpoint ?? '')]);
 }
 
-/** Sends to every phone the person has turned on. Never fails the action that caused it. */
+/** Never throws, so a phone that cannot be reached does not undo the change that caused the message. */
+async function deliver(db: Db, subs: Subscription[], message: Message) {
+  if (!subs.length) return;
+  try {
+    const webpush = await import('web-push');
+    const vapidDetails = { subject: process.env.VAPID_SUBJECT || 'https://github.com/SafaSalam/family-fridge', ...await pushKeys(db) };
+    await Promise.all(subs.map((s) => webpush.sendNotification(s, JSON.stringify(message), { vapidDetails, TTL: 86400, timeout: 5000 }).catch(async (error) => {
+      // 404 and 410 mean the phone has turned messages off.
+      if (error?.statusCode === 404 || error?.statusCode === 410) await unsubscribe(db, s.endpoint);
+      else console.error('Push failed', error?.statusCode ?? error?.message);
+    })));
+  } catch (error) {
+    console.error('Push failed', error);
+  }
+}
+/** Sends to every phone the person has turned on. */
 export function phoneTeller(db: Db): Tell {
   return async (memberId, message) => {
-    const publicKey = pushKey();
-    if (!publicKey) return;
-    try {
-      const webpush = (await import('web-push')).default;
-      const vapidDetails = { subject: process.env.VAPID_SUBJECT || 'https://github.com/SafaSalam/family-fridge', publicKey, privateKey: process.env.VAPID_PRIVATE_KEY! };
-      const subs = await db.query<{ endpoint: string; subscription: Parameters<typeof webpush.sendNotification>[0] }>(
-        'SELECT endpoint, subscription FROM push_subscriptions WHERE member_id = $1', [memberId]);
-      await Promise.all(subs.map((s) => webpush.sendNotification(s.subscription, JSON.stringify(message), { vapidDetails, TTL: 86400, timeout: 5000 }).catch(async (error) => {
-        // 404 and 410 mean the phone has turned messages off.
-        if (error?.statusCode === 404 || error?.statusCode === 410) await unsubscribe(db, s.endpoint);
-        else console.error('Push failed', error?.statusCode ?? error?.message);
-      })));
-    } catch (error) {
-      console.error('Push failed', error);
-    }
+    const rows = await db.query<{ subscription: Subscription }>('SELECT subscription FROM push_subscriptions WHERE member_id = $1', [memberId]);
+    await deliver(db, rows.map((r) => r.subscription), message);
   };
 }
 
@@ -49,18 +74,19 @@ export function roundupText(mine: number, free: number): string | null {
   const parts = [mine ? `${mine} for you` : '', free ? `${free} that ${free === 1 ? 'needs' : 'need'} someone` : ''].filter(Boolean);
   return parts.length ? `Still on the fridge: ${parts.join(', ')}.` : null;
 }
+/** Goes to each family at most once every few days, so asking twice is harmless. */
 export async function sendRoundup(db: Db, tell: Tell): Promise<number> {
+  const families = await db.query<{ id: string }>(
+    `UPDATE families SET roundup_sent_at = now() WHERE roundup AND (roundup_sent_at IS NULL OR roundup_sent_at < now() - interval '3 days') RETURNING id`);
   const rows = await db.query<{ id: string; mine: number; free: number }>(
     `SELECT m.id,
        (SELECT count(*)::int FROM jobs j WHERE j.assignee_id = m.id AND j.status <> 'done') AS mine,
-       (SELECT count(*)::int FROM jobs j WHERE j.family_id = f.id AND j.assignee_id IS NULL AND j.status <> 'done') AS free
-     FROM members m JOIN families f ON f.id = m.family_id WHERE f.roundup`);
-  let sent = 0;
-  for (const row of rows) {
+       (SELECT count(*)::int FROM jobs j WHERE j.family_id = m.family_id AND j.assignee_id IS NULL AND j.status <> 'done') AS free
+     FROM members m WHERE m.family_id = ANY($1::uuid[])`, [families.map((f) => f.id)]);
+  const messages = rows.flatMap((row) => {
     const body = roundupText(row.mine, row.free);
-    if (!body) continue;
-    await tell(row.id, { title: 'Sunday round-up', body, url: '/mine' });
-    sent++;
-  }
-  return sent;
+    return body ? [tell(row.id, { title: 'Sunday round-up', body, url: '/mine' })] : [];
+  });
+  await Promise.all(messages);
+  return messages.length;
 }
