@@ -5,8 +5,9 @@ import { api } from '@/components/api';
 import { useFridge } from '@/components/Fridge';
 import { Icon } from '@/components/Icon';
 import { Magnet } from '@/components/Magnet';
+import { noteStyle } from '@/components/note';
 import { Nav } from '@/components/Nav';
-import { localDay, paper, waitLabel } from '@/lib/dates';
+import { localDay, waitLabel } from '@/lib/dates';
 
 export default function MinePage() {
   const { me, jobs, person, act } = useFridge();
@@ -24,7 +25,7 @@ export default function MinePage() {
             <Link href={`/job/${j.id}`} className={done ? 'is-done' : ''}><strong>{j.title}</strong><span>{done ? 'Done' : j.status === 'stuck' ? `Stuck${j.stuckNote ? `: ${j.stuckNote}` : ''}` : waitLabel(j)}{from && `, asked by ${from}`}</span></Link></li>;
         })}</ul> : <p>You have no jobs. Lucky you.</p>}
         <section><h2 className="big">Nobody has these yet</h2>
-          {free.length ? <><p>Take one if you have a few minutes.</p><ul className="free">{free.map((j) => <li key={j.id} style={{ background: paper(j.createdAt) }}><Link href={`/job/${j.id}`}><strong>{j.title}</strong><span>{waitLabel(j)}</span></Link><button className="button small" aria-label={`I’ll do it: ${j.title}`} onClick={() => act(() => api(`/jobs/${j.id}`, 'PATCH', { do: 'take' }))}>I’ll do it</button></li>)}</ul></>
+          {free.length ? <><p>Take one if you have a few minutes.</p><ul className="free">{free.map((j) => <li key={j.id} style={noteStyle(j)}><Link href={`/job/${j.id}`}><strong>{j.title}</strong><span>{waitLabel(j)}</span></Link><button className="button small" aria-label={`I’ll do it: ${j.title}`} onClick={() => act(() => api(`/jobs/${j.id}`, 'PATCH', { do: 'take' }))}>I’ll do it</button></li>)}</ul></>
             : <p>Every job has someone on it.</p>}</section>
       </main>
       <Nav on="/mine" />

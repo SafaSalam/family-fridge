@@ -6,9 +6,10 @@ import { api } from '@/components/api';
 import { useFridge } from '@/components/Fridge';
 import { Icon } from '@/components/Icon';
 import { Magnet } from '@/components/Magnet';
+import { noteStyle } from '@/components/note';
 import { Nav } from '@/components/Nav';
 import { PhonePrompt } from '@/components/PhoneMessages';
-import { paper, waitLabel } from '@/lib/dates';
+import { waitLabel } from '@/lib/dates';
 import type { Job } from '@/lib/types';
 
 const STATUS = { todo: 'To do', doing: 'Doing', stuck: 'Stuck', done: 'Done' };
@@ -18,7 +19,7 @@ function Note({ job }: { job: Job }) {
   const who = person(job.assigneeId);
   const free = !who && job.status === 'todo';
   return (
-    <li><Link href={`/job/${job.id}`} className="note" style={{ background: paper(job.createdAt) }}>
+    <li><Link href={`/job/${job.id}`} className="note" style={noteStyle(job)}>
       <span className="note-magnet"><Magnet kind={who?.magnet ?? 'nobody'} emote={who?.emote} size={46} /></span>
       <span className="note-title">{job.title}</span>
       <span className="note-wait">{waitLabel(job)}{who && <span className="visually-hidden">, {who.name}</span>}</span>
