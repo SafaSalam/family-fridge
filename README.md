@@ -1,12 +1,15 @@
 # Family fridge
 
-A shared list of jobs around the house, so repairs and chores stop getting forgotten. Every job is a note on the fridge, held up by the fruit magnet of whoever is doing it. Notes turn yellow the longer they wait.
+A shared list of jobs around the house, so repairs and chores stop getting forgotten. Every job is a note on the fridge, held up by the magnet of whoever is doing it. Notes turn yellow the longer they wait.
 
 - Anyone in the family can add a job, with a place, a date, a photo and who should do it
 - Jobs nobody has taken say "Needs someone", and anyone can tap "I'll do it"
 - Each job is To do, Doing, Stuck or Done, with a history of who did what
 - Weekly and monthly jobs come back by themselves
-- Remind someone in the app, or on their phone if you turn on messages
+- Only the person who added a job can throw it away
+- Pick a magnet from fruit, animals, treats, space or garden, add an emote, and change both whenever you like
+- A leaderboard shows who finished the most, and who has the most to do
+- Reminders and a daily list of open jobs show in the phone's notifications, even when the app is closed
 
 ## Run it on your computer
 
@@ -26,11 +29,11 @@ The family needs one address to share, so host it. With Vercel:
 3. Deploy, open the address, start your fridge, and use **Family > Invite someone** to send everyone the link.
 4. On each phone, use the browser's **Add to Home Screen**.
 
-### Phone messages
+### Notifications
 
-Nothing to set up. Each person opens **Family**, switches on **Messages on this phone** and gets a first message to show it works. iPhones only allow this after Add to Home Screen, on iOS 16.4 or later.
+Nothing to set up. The fridge asks each person to turn them on, and sends a test message to show it works. The switch is also under **Family > Notifications on this phone**. iPhones only allow this after Add to Home Screen, on iOS 16.4 or later.
 
-The Sunday round-up goes out at about 13:00 UTC. Change the time in `vercel.json`, but keep it on a Sunday (UTC).
+The daily reminder goes out between 13:00 and 14:00 UTC. Change the hour in `vercel.json`. Vercel's free plan allows one run a day, at some point within that hour.
 
 ## Good to know
 
@@ -39,6 +42,10 @@ There are no passwords. Anyone with the invite link can join the family or sign 
 If the link leaks, open **Family > Make a new invite link**. You can sign out every other phone at the same time. Removing a person also changes the link.
 
 Once a family has started its fridge, nobody else can start one on the same site. Set `ALLOW_NEW_FRIDGES=1` to allow more.
+
+## Pictures
+
+Magnets and emotes are used under the MIT License. See [the credits](public/magnets/CREDITS.md).
 
 ## Development
 
