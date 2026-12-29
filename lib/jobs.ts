@@ -2,10 +2,10 @@ import type { Db } from './db';
 import { Problem, id, oneOf, text } from './check';
 import { isDay, nextDue } from './dates';
 import { relative } from './family';
-import { REPEATS, ROOMS, STATUSES, type Board, type Finished, type Job, type Score, type JobEvent, type Me, type Nudge } from './types';
+import { NOTE_COLORS, NOTE_PATTERNS, REPEATS, ROOMS, STATUSES, type Board, type Finished, type Job, type Score, type JobEvent, type Me, type Nudge } from './types';
 
 const FIELDS = `id, title, room, assignee_id AS "assigneeId", created_by AS "createdBy", status, stuck_note AS "stuckNote",
-  due_date::text AS "dueDate", repeat, photo IS NOT NULL AS "hasPhoto", created_at AS "createdAt", done_at AS "doneAt"`;
+  due_date::text AS "dueDate", repeat, photo IS NOT NULL AS "hasPhoto", created_at AS "createdAt", done_at AS "doneAt", color, pattern`;
 const PHOTO_LIMIT = 900_000;
 
 /** Tells a person about a job. Delivery to their phone is decided by the caller. */
@@ -59,9 +59,10 @@ export async function addJob(db: Db, me: Me, input: Record<string, unknown>, tel
   const title = text(input.title, 'what needs doing', 80);
   const who = input.assigneeId ? await relative(db, me, input.assigneeId) : null;
   const [job] = await db.query<Job>(
-    `INSERT INTO jobs (family_id, title, room, assignee_id, created_by, due_date, repeat, photo)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING ${FIELDS}`,
-    [me.familyId, title, oneOf(input.room, ROOMS, 'place'), who?.id ?? null, me.id, due(input.dueDate), oneOf(input.repeat ?? 'none', REPEATS, 'repeat'), photo(input.photo)]);
+    `INSERT INTO jobs (family_id, title, room, assignee_id, created_by, due_date, repeat, photo, color, pattern)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING ${FIELDS}`,
+    [me.familyId, title, oneOf(input.room, ROOMS, 'place'), who?.id ?? null, me.id, due(input.dueDate), oneOf(input.repeat ?? 'none', REPEATS, 'repeat'), photo(input.photo),
+      oneOf(input.color ?? '', NOTE_COLORS, 'colour'), oneOf(input.pattern ?? '', NOTE_PATTERNS, 'pattern')]);
   await log(db, job.id, me, !who ? 'added this' : who.id === me.id ? 'added this and took it' : `added this and asked ${who.name}`);
   if (who) await nudge(db, me, job, who.id, 'asked', tell);
   return job;
@@ -70,11 +71,14 @@ export async function addJob(db: Db, me: Me, input: Record<string, unknown>, tel
 export async function editJob(db: Db, me: Me, jobId: string, input: Record<string, unknown>, tell: Tell = quiet): Promise<Job> {
   const before = await getJob(db, me, jobId);
   const title = text(input.title, 'what needs doing', 80);
+  // Left out, the colour and pattern stay as they are.
+  const color = 'color' in input ? oneOf(input.color, NOTE_COLORS, 'colour') : before.color;
+  const pattern = 'pattern' in input ? oneOf(input.pattern, NOTE_PATTERNS, 'pattern') : before.pattern;
   // photo: left out keeps the current one, null removes it.
   const newPhoto = 'photo' in input;
   await db.query(
-    `UPDATE jobs SET title = $2, room = $3, due_date = $4, repeat = $5, photo = CASE WHEN $6::boolean THEN $7 ELSE photo END WHERE id = $1`,
-    [jobId, title, oneOf(input.room, ROOMS, 'place'), due(input.dueDate), oneOf(input.repeat ?? 'none', REPEATS, 'repeat'), newPhoto, newPhoto ? photo(input.photo) : null]);
+    `UPDATE jobs SET title = $2, room = $3, due_date = $4, repeat = $5, photo = CASE WHEN $6::boolean THEN $7 ELSE photo END, color = $8, pattern = $9 WHERE id = $1`,
+    [jobId, title, oneOf(input.room, ROOMS, 'place'), due(input.dueDate), oneOf(input.repeat ?? 'none', REPEATS, 'repeat'), newPhoto, newPhoto ? photo(input.photo) : null, color, pattern]);
   await log(db, jobId, me, 'changed the details');
   const next = (input.assigneeId || null) as string | null;
   if (next !== before.assigneeId) await assignJob(db, me, jobId, next, tell);
@@ -120,8 +124,8 @@ export async function setStatus(db: Db, me: Me, jobId: string, input: Record<str
   if (status === 'done' && job.repeat !== 'none') {
     const today = isDay(input.today) ? input.today : new Date().toISOString().slice(0, 10);
     const [next] = await db.query<{ id: string }>(
-      `INSERT INTO jobs (family_id, title, room, assignee_id, created_by, due_date, repeat, photo, previous_id)
-       SELECT family_id, title, room, assignee_id, created_by, $2, repeat, photo, id FROM jobs WHERE id = $1 RETURNING id`,
+      `INSERT INTO jobs (family_id, title, room, assignee_id, created_by, due_date, repeat, photo, color, pattern, previous_id)
+       SELECT family_id, title, room, assignee_id, created_by, $2, repeat, photo, color, pattern, id FROM jobs WHERE id = $1 RETURNING id`,
       [jobId, nextDue(job.dueDate, job.repeat, today)]);
     await log(db, next.id, me, 'finished the last one, so this is the next');
   }

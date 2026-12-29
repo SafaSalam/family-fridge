@@ -12,6 +12,11 @@ export const MAGNETS = Object.values(THEMES).flat();
 export const EMOTES = ['happy', 'love', 'cool', 'silly', 'party', 'wow', 'thinking', 'sleepy', 'tired', 'grumpy', 'shocked', 'sick'] as const;
 export type Emote = (typeof EMOTES)[number] | '';
 export type MagnetKind = (typeof MAGNETS)[number];
+/** Looks for a note. Empty is the classic white paper, and no pattern. */
+export const NOTE_COLORS = ['', 'pink', 'peach', 'green', 'mint', 'blue', 'lilac'] as const;
+export type NoteColor = (typeof NOTE_COLORS)[number];
+export const NOTE_PATTERNS = ['', 'lines', 'grid', 'dots', 'stripes', 'hearts', 'stars', 'flowers'] as const;
+export type NotePattern = (typeof NOTE_PATTERNS)[number];
 export const ROOMS = ['Kitchen', 'Bathroom', 'Bedroom', 'Living room', 'Stairs', 'Outside', 'Other'] as const;
 export const STATUSES = ['todo', 'doing', 'stuck', 'done'] as const;
 export type Status = (typeof STATUSES)[number];
@@ -23,7 +28,7 @@ export interface Me extends Member { familyId: string }
 export interface Job {
   id: string; title: string; room: string; assigneeId: string | null; createdBy: string | null;
   status: Status; stuckNote: string; dueDate: string | null; repeat: Repeat; hasPhoto: boolean;
-  createdAt: string; doneAt: string | null;
+  createdAt: string; doneAt: string | null; color: NoteColor; pattern: NotePattern;
 }
 export interface JobEvent { id: number; memberId: string | null; text: string; createdAt: string }
 export interface Nudge { id: string; jobId: string; title: string; fromId: string | null; kind: 'asked' | 'reminded' }
