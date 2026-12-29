@@ -42,7 +42,7 @@ export async function subscribe(db: Db, me: Me, input: Record<string, unknown>) 
     `INSERT INTO push_subscriptions (endpoint, member_id, subscription) VALUES ($1, $2, $3)
      ON CONFLICT (endpoint) DO UPDATE SET member_id = $2, subscription = $3`, [clean.endpoint, me.id, JSON.stringify(clean)]);
   if (input.confirm === true && !await deliver(db, [clean], { title: 'Messages are on', body: `${me.name}, this is how the fridge will reach you.`, url: '/' })) {
-    throw new Problem(502, 'The test message could not be sent. Switch messages off and on again.');
+    throw new Problem(502, 'The test message did not reach this phone. Try again in a minute.');
   }
 }
 export async function unsubscribe(db: Db, endpoint: unknown) {
