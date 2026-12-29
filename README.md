@@ -8,6 +8,7 @@ A shared list of jobs around the house, so repairs and chores stop getting forgo
 - Weekly and monthly jobs come back by themselves
 - Only the person who added a job can throw it away
 - Pick a magnet from fruit, animals, treats, space or garden, add an emote, and change both whenever you like
+- Give each note a colour and a pattern
 - A leaderboard shows who finished the most, and who has the most to do
 - Reminders and a daily list of open jobs show in the phone's notifications, even when the app is closed
 

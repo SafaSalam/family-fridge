@@ -6,9 +6,10 @@ import { useCallback, useEffect, useState } from 'react';
 import { ApiError, api } from '@/components/api';
 import { useFridge } from '@/components/Fridge';
 import { Magnet } from '@/components/Magnet';
+import { noteStyle } from '@/components/note';
 import { BackHeader } from '@/components/Nav';
 import { PeoplePicker } from '@/components/People';
-import { agoLabel, localDay, paper, waitLabel } from '@/lib/dates';
+import { agoLabel, localDay, waitLabel } from '@/lib/dates';
 import type { Job, JobEvent, Status } from '@/lib/types';
 
 const STEPS: [Status, string][] = [['todo', 'To do'], ['doing', 'Doing'], ['stuck', 'Stuck'], ['done', 'Done']];
@@ -52,7 +53,7 @@ export default function JobPage() {
     <div className="screen narrow">
       <BackHeader title={job.room} />
       <main className="body detail">
-        <div className="note note-big" style={{ background: paper(job.createdAt) }}>
+        <div className="note note-big" style={noteStyle(job)}>
           <span className="note-magnet"><Magnet kind={who?.magnet ?? 'nobody'} emote={who?.emote} size={64} /></span>
           <h2>{job.title}</h2>
           <p>{who ? `${who.name} is on it.` : 'Needs someone.'} {job.status === 'done' ? 'Done.' : `${waitLabel(job)}.`}{job.repeat !== 'none' && ` Repeats every ${job.repeat}.`}</p>

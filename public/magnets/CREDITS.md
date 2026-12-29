@@ -1,6 +1,6 @@
 # Picture credits
 
-**Fruit photos** are cut from the [Fruit Images Dataset](https://github.com/Horea94/Fruit-Images-Dataset), Copyright (c) 2017-2020 Mihai Oltean, Horea Muresan. The kiwi, avocado, stems and leaves are drawn.
+**Fruit photos** are cut from the [Fruit Images Dataset](https://github.com/Horea94/Fruit-Images-Dataset), Copyright (c) 2017-2020 Mihai Oltean, Horea Muresan. The kiwi, avocado, cut orange, stems and leaves are drawn.
 
 **Every other magnet, and the emotes,** come from [Fluent Emoji](https://github.com/microsoft/fluentui-emoji), Copyright (c) Microsoft Corporation.
 

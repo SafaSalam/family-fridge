@@ -1,5 +1,8 @@
 import type { Emote, MagnetKind } from '@/lib/types';
 
+/** Phones keep pictures for a month. Raise this whenever one is redrawn, so they fetch it again. */
+const PICTURES = 2;
+
 /** A family member's magnet, with their emote in the corner. 'nobody' marks a job no one has taken. */
 export function Magnet({ kind, emote = '', size = 48 }: { kind: MagnetKind | 'nobody'; emote?: Emote; size?: number }) {
   if (kind === 'nobody') {
@@ -11,11 +14,11 @@ export function Magnet({ kind, emote = '', size = 48 }: { kind: MagnetKind | 'no
   }
   return (
     <span className="magnet" style={{ width: size, height: size }}>
-      <img src={`/magnets/${kind}.webp`} alt="" width={size} height={size} />
+      <img src={`/magnets/${kind}.webp?v=${PICTURES}`} alt="" width={size} height={size} />
       {emote && <EmotePicture emote={emote} size={Math.round(size * .46)} />}
     </span>
   );
 }
 export function EmotePicture({ emote, size }: { emote: Exclude<Emote, ''>; size: number }) {
-  return <img className="emote" src={`/emotes/${emote}.webp`} alt="" width={size} height={size} />;
+  return <img className="emote" src={`/emotes/${emote}.webp?v=${PICTURES}`} alt="" width={size} height={size} />;
 }

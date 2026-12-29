@@ -92,3 +92,14 @@ it('counts finished jobs for the person who had them', async () => {
   expect(board.scores).toEqual([{ memberId: mum.id, week: 1, month: 1, all: 1 }, { memberId: dad.id, week: 1, month: 2, all: 2 }]);
   expect(board.recent.map((j) => [j.title, j.memberId])).toEqual([['Bulb', mum.id], ['Fix the tap', dad.id], ['Old', dad.id]]);
 });
+it('keeps the look of a note, also on the next repeat', async () => {
+  const { db, mum } = await household();
+  expect(await addJob(db, mum, tap)).toMatchObject({ color: '', pattern: '' });
+  const job = await addJob(db, mum, { ...tap, repeat: 'week', color: 'pink', pattern: 'hearts' });
+  expect(await editJob(db, mum, job.id, { ...tap, repeat: 'week' })).toMatchObject({ color: 'pink', pattern: 'hearts' }); // left out
+  expect(await editJob(db, mum, job.id, { ...tap, repeat: 'week', color: 'blue', pattern: '' })).toMatchObject({ color: 'blue', pattern: '' });
+  await setStatus(db, mum, job.id, { status: 'done' });
+  expect((await listJobs(db, mum.familyId)).find((j) => j.repeat === 'week' && j.status === 'todo')).toMatchObject({ color: 'blue', pattern: '' });
+  await expect(addJob(db, mum, { ...tap, color: 'red;}' })).rejects.toMatchObject({ status: 400 });
+  await expect(addJob(db, mum, { ...tap, pattern: 'skulls' })).rejects.toMatchObject({ status: 400 });
+});
