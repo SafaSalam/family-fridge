@@ -15,7 +15,7 @@ export default function MinePage() {
   const free = jobs.filter((j) => !j.assigneeId && j.status !== 'done');
   return (
     <div className="screen">
-      <header className="top with-magnet"><Magnet kind={me.magnet} size={56} /><div><h1>{me.name}’s jobs</h1><p>{left ? `${left} left to do` : 'All done for now'}</p></div></header>
+      <header className="top with-magnet"><Link href="/me" aria-label="Change your magnet"><Magnet kind={me.magnet} emote={me.emote} size={56} /></Link><div><h1>{me.name}’s jobs</h1><p>{left ? `${left} left to do` : 'All done for now'}</p></div></header>
       <main className="body narrow-body">
         {mine.length > 0 ? <ul className="list">{mine.map((j) => {
           const done = j.status === 'done';
