@@ -2,7 +2,7 @@ import type { Db } from './db';
 import { Problem, id, oneOf, text } from './check';
 import { isDay, nextDue } from './dates';
 import { relative } from './family';
-import { REPEATS, ROOMS, STATUSES, type Job, type JobEvent, type Me, type Nudge } from './types';
+import { REPEATS, ROOMS, STATUSES, type Board, type Finished, type Job, type Score, type JobEvent, type Me, type Nudge } from './types';
 
 const FIELDS = `id, title, room, assignee_id AS "assigneeId", created_by AS "createdBy", status, stuck_note AS "stuckNote",
   due_date::text AS "dueDate", repeat, photo IS NOT NULL AS "hasPhoto", created_at AS "createdAt", done_at AS "doneAt"`;
@@ -111,8 +111,9 @@ export async function setStatus(db: Db, me: Me, jobId: string, input: Record<str
   if (job.status === status && job.stuckNote === note) return job;
   // Comparing with the old status means two people tapping Done at once only counts once.
   const [changed] = await db.query(
-    `UPDATE jobs SET status = $2, stuck_note = $3, done_at = CASE WHEN $2 = 'done' THEN now() END WHERE id = $1 AND status = $4 RETURNING id`,
-    [jobId, status, note, job.status]);
+    `UPDATE jobs SET status = $2, stuck_note = $3, done_at = CASE WHEN $2 = 'done' THEN now() END,
+       done_by = CASE WHEN $2 = 'done' THEN coalesce(assignee_id, $5::uuid) END WHERE id = $1 AND status = $4 RETURNING id`,
+    [jobId, status, note, job.status, me.id]);
   if (!changed) return getJob(db, me, jobId);
   await log(db, jobId, me, { todo: 'moved this back to To do', doing: 'started this', stuck: note ? `is stuck: ${note}` : 'is stuck', done: 'finished this' }[status]);
 
@@ -130,8 +131,25 @@ export async function setStatus(db: Db, me: Me, jobId: string, input: Record<str
 }
 
 export async function removeJob(db: Db, me: Me, jobId: string) {
-  await getJob(db, me, jobId);
+  const { createdBy } = await getJob(db, me, jobId);
+  // createdBy is empty once that person has left the family. Someone still has to be able to tidy up.
+  if (createdBy && createdBy !== me.id) throw new Problem(403, `Only ${(await relative(db, me, createdBy)).name} can throw this away, because they added it.`);
   await db.query('DELETE FROM jobs WHERE id = $1', [jobId]);
+}
+
+/** Who finished how much. Jobs finished before done_by existed count for whoever had them. */
+export async function getBoard(db: Db, familyId: string): Promise<Board> {
+  const scores = await db.query<Score>(
+    `SELECT m.id AS "memberId",
+       (count(j.id) FILTER (WHERE j.done_at > now() - interval '7 days'))::int AS week,
+       (count(j.id) FILTER (WHERE j.done_at > now() - interval '30 days'))::int AS month,
+       count(j.id)::int AS all
+     FROM members m LEFT JOIN jobs j ON j.family_id = m.family_id AND j.status = 'done' AND coalesce(j.done_by, j.assignee_id) = m.id
+     WHERE m.family_id = $1 GROUP BY m.id ORDER BY m.created_at, m.id`, [familyId]);
+  const recent = await db.query<Finished>(
+    `SELECT id, title, coalesce(done_by, assignee_id) AS "memberId", done_at AS "doneAt" FROM jobs
+     WHERE family_id = $1 AND status = 'done' ORDER BY done_at DESC LIMIT 15`, [familyId]);
+  return { scores, recent };
 }
 
 export async function remind(db: Db, me: Me, jobId: string, tell: Tell = quiet) {

@@ -1,5 +1,6 @@
 import { expect, it, vi } from 'vitest';
-import { addJob, assignJob, dismissNudge, editJob, getHistory, getPhoto, listJobs, listNudges, remind, removeJob, setStatus, takeJob } from '@/lib/jobs';
+import { addJob, assignJob, dismissNudge, editJob, getBoard, getHistory, getJob, getPhoto, listJobs, listNudges, remind, removeJob, setStatus, takeJob } from '@/lib/jobs';
+import { removeMember } from '@/lib/family';
 import { household, stranger } from './helpers';
 
 const tap = { title: 'Fix the tap', room: 'Kitchen' };
@@ -65,4 +66,29 @@ it('refuses bad input', async () => {
   await expect(addJob(db, mum, { ...tap, dueDate: '2026-02-31' })).rejects.toThrow('real date');
   await expect(addJob(db, mum, { ...tap, photo: 'data:image/svg+xml;base64,aGk=' })).rejects.toThrow('could not be read');
   await expect(setStatus(db, mum, 'nope', { status: 'done' })).rejects.toMatchObject({ status: 404 });
+});
+it('lets only the person who added a job throw it away', async () => {
+  const { db, mum, dad } = await household();
+  const job = await addJob(db, mum, { ...tap, assigneeId: dad.id });
+  await expect(removeJob(db, dad, job.id)).rejects.toMatchObject({ status: 403, message: 'Only Mum can throw this away, because they added it.' });
+  await removeJob(db, mum, job.id);
+  await expect(getJob(db, mum, job.id)).rejects.toMatchObject({ status: 404 });
+  const left = await addJob(db, dad, tap);
+  await removeMember(db, mum, dad.id);
+  await removeJob(db, mum, left.id); // Dad has left, so Mum can tidy up
+});
+it('counts finished jobs for the person who had them', async () => {
+  const { db, mum, dad } = await household();
+  const done = { status: 'done' };
+  const [his, free, old, undone] = [await addJob(db, mum, { ...tap, assigneeId: dad.id }), await addJob(db, mum, { ...tap, title: 'Bulb' }), await addJob(db, mum, { ...tap, title: 'Old' }), await addJob(db, mum, tap)];
+  await setStatus(db, mum, his.id, done); // ticked by Mum, but it was Dad's job
+  await setStatus(db, mum, free.id, done); // nobody had it, so it counts for Mum
+  await setStatus(db, dad, old.id, done);
+  await db.query(`UPDATE jobs SET done_at = now() - interval '20 days' WHERE id = $1`, [old.id]);
+  await setStatus(db, dad, undone.id, done);
+  await setStatus(db, dad, undone.id, { status: 'todo' });
+  await stranger(db);
+  const board = await getBoard(db, mum.familyId);
+  expect(board.scores).toEqual([{ memberId: mum.id, week: 1, month: 1, all: 1 }, { memberId: dad.id, week: 1, month: 2, all: 2 }]);
+  expect(board.recent.map((j) => [j.title, j.memberId])).toEqual([['Bulb', mum.id], ['Fix the tap', dad.id], ['Old', dad.id]]);
 });

@@ -1,7 +1,7 @@
 import { createHash, randomBytes, randomInt } from 'node:crypto';
 import type { Db } from './db';
 import { Problem, id, oneOf, text } from './check';
-import { MAGNETS, type Me, type Member } from './types';
+import { EMOTES, MAGNETS, type Me, type Member } from './types';
 
 const hash = (token: string) => createHash('sha256').update(token).digest('hex');
 const LETTERS = 'abcdefghjkmnpqrstuvwxyz23456789';
@@ -57,7 +57,7 @@ export async function joinFamily(db: Db, input: Record<string, unknown>): Promis
 export async function whoIs(db: Db, token: string | undefined): Promise<Me | null> {
   if (!token) return null;
   const [me] = await db.query<Me>(
-    `SELECT m.id, m.name, m.magnet, m.family_id AS "familyId" FROM sessions s JOIN members m ON m.id = s.member_id WHERE s.token_hash = $1`,
+    `SELECT m.id, m.name, m.magnet, m.emote, m.family_id AS "familyId" FROM sessions s JOIN members m ON m.id = s.member_id WHERE s.token_hash = $1`,
     [hash(token)]);
   return me ?? null;
 }
@@ -65,7 +65,19 @@ export async function signOut(db: Db, token: string) {
   await db.query('DELETE FROM sessions WHERE token_hash = $1', [hash(token)]);
 }
 export function listMembers(db: Db, familyId: string): Promise<Member[]> {
-  return db.query<Member>('SELECT id, name, magnet FROM members WHERE family_id = $1 ORDER BY created_at, id', [familyId]);
+  return db.query<Member>('SELECT id, name, magnet, emote FROM members WHERE family_id = $1 ORDER BY created_at, id', [familyId]);
+}
+/** Swaps the person's own magnet, emote or both. Anything left out stays as it is. */
+export async function changeLook(db: Db, me: Me, input: Record<string, unknown>) {
+  const magnet = 'magnet' in input ? oneOf(input.magnet, MAGNETS, 'magnet') : null;
+  const emote = 'emote' in input ? oneOf(input.emote, ['', ...EMOTES], 'emote') : null;
+  try {
+    await db.query('UPDATE members SET magnet = coalesce($2, magnet), emote = coalesce($3, emote) WHERE id = $1', [me.id, magnet, emote]);
+  } catch (error) {
+    // 23505: the database keeps each magnet to one person.
+    if ((error as { code?: string }).code === '23505') throw new Problem(409, 'Someone else has that magnet. Pick another one.');
+    throw error;
+  }
 }
 export async function setRoundup(db: Db, me: Me, on: unknown) {
   if (typeof on !== 'boolean') throw new Problem(400, 'Choose on or off.');
@@ -89,7 +101,7 @@ export async function removeMember(db: Db, me: Me, memberId: unknown) {
 }
 /** The person with this id, but only if they are in the same family. */
 export async function relative(db: Db, me: Me, memberId: unknown): Promise<Member> {
-  const [member] = await db.query<Member>('SELECT id, name, magnet FROM members WHERE id = $1 AND family_id = $2', [id(memberId), me.familyId]);
+  const [member] = await db.query<Member>('SELECT id, name, magnet, emote FROM members WHERE id = $1 AND family_id = $2', [id(memberId), me.familyId]);
   if (!member) throw new Problem(404, 'That person is not in your family.');
   return member;
 }

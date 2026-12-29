@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { api } from '@/components/api';
-import { FruitPicker } from '@/components/FruitPicker';
+import { MagnetPicker } from '@/components/MagnetPicker';
 import { Magnet } from '@/components/Magnet';
 import type { MagnetKind } from '@/lib/types';
 
@@ -30,7 +30,7 @@ export default function WelcomePage() {
           <div><h1>Start your family’s fridge</h1><p>One place for every job around the house, so nothing gets forgotten. Is your family already here? Open the invite link they sent you.</p></div>
           <div><label htmlFor="family">Name the fridge</label><input id="family" className="field" value={familyName} maxLength={40} onChange={(e) => setFamilyName(e.target.value)} /></div>
           <div><label htmlFor="name">What does the family call you?</label><input id="name" className="field" value={name} maxLength={24} autoComplete="off" onChange={(e) => setName(e.target.value)} /></div>
-          <section><h2>Pick your magnet</h2><FruitPicker value={magnet} onPick={setMagnet} /></section>
+          <section><h2>Pick your magnet</h2><MagnetPicker value={magnet} onPick={setMagnet} /></section>
         </div>
         <div className="form-foot">{error && <p className="error" role="alert">{error}</p>}<button className="button" disabled={busy}>Open the fridge</button></div>
       </form>

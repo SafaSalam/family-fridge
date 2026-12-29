@@ -35,6 +35,9 @@ export default function JobPage() {
 
   const { job, history } = data;
   const who = person(job.assigneeId);
+  // Only the person who added a job may throw it away, unless they have left the family.
+  const adder = person(job.createdBy);
+  const mayRemove = !adder || adder.id === me.id;
   const change = (body: object) => act(() => api(`/jobs/${id}`, 'PATCH', body));
   const setStatus = (status: Status, stuckNote?: string) => change({ do: 'status', status, note: stuckNote, today: localDay() });
   const name = who?.id === me.id ? 'You' : who?.name;
@@ -50,7 +53,7 @@ export default function JobPage() {
       <BackHeader title={job.room} />
       <main className="body detail">
         <div className="note note-big" style={{ background: paper(job.createdAt) }}>
-          <span className="note-magnet"><Magnet kind={who?.magnet ?? 'nobody'} size={64} /></span>
+          <span className="note-magnet"><Magnet kind={who?.magnet ?? 'nobody'} emote={who?.emote} size={64} /></span>
           <h2>{job.title}</h2>
           <p>{who ? `${who.name} is on it.` : 'Needs someone.'} {job.status === 'done' ? 'Done.' : `${waitLabel(job)}.`}{job.repeat !== 'none' && ` Repeats every ${job.repeat}.`}</p>
           {job.hasPhoto && <img src={`/api/jobs/${id}/photo?v=${history[0]?.id ?? 0}`} alt={`Photo: ${job.title}`} />}
@@ -65,7 +68,7 @@ export default function JobPage() {
         <section><h2>What happened so far</h2>
           <ul className="history">{history.map((e) => { const by = person(e.memberId); return <li key={e.id}><Magnet kind={by?.magnet ?? 'nobody'} size={34} /><span>{by?.name ?? 'Someone'} {e.text}<small>{agoLabel(e.createdAt)}</small></span></li>; })}</ul></section>
         <div className="row"><Link className="text-button" href={`/job/${id}/edit`}>Change details</Link>
-          {removing ? <><button className="text-button danger" onClick={async () => { if (await act(() => api(`/jobs/${id}`, 'DELETE'))) router.push('/'); }}>Yes, throw it away</button><button className="text-button" onClick={() => setRemoving(false)}>Keep it</button></>
+          {!mayRemove ? <p className="hint">Only {adder.name} can throw this away.</p> : removing ? <><button className="text-button danger" onClick={async () => { if (await act(() => api(`/jobs/${id}`, 'DELETE'))) router.push('/'); }}>Yes, throw it away</button><button className="text-button" onClick={() => setRemoving(false)}>Keep it</button></>
             : <button className="text-button" onClick={() => setRemoving(true)}>Throw away</button>}</div>
       </main>
       {job.status !== 'done' && <div className="form-foot row">

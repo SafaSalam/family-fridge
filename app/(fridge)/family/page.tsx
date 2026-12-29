@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { api } from '@/components/api';
@@ -42,14 +43,14 @@ export default function FamilyPage() {
           const theirs = jobs.filter((j) => j.assigneeId === m.id);
           const count = (...s: string[]) => theirs.filter((j) => s.includes(j.status)).length;
           const parts = [count('todo', 'doing') && `${count('todo', 'doing')} to do`, count('stuck') && `${count('stuck')} stuck`, count('done') && `${count('done')} done this week`].filter(Boolean);
-          return <li key={m.id} className="member"><Magnet kind={m.magnet} size={46} /><div><strong>{m.name}{m.id === me.id && ' (you)'}</strong><span>{parts.join(', ') || 'No jobs right now'}</span></div>{m.id !== me.id && <button className="text-button" aria-label={`Remove ${m.name}`} onClick={() => setRemoving(m)}>Remove</button>}</li>;
+          return <li key={m.id} className="member"><Magnet kind={m.magnet} emote={m.emote} size={46} /><div><strong>{m.name}{m.id === me.id && ' (you)'}</strong><span>{parts.join(', ') || 'No jobs right now'}</span></div>{m.id === me.id ? <Link className="text-button" href="/me">Change magnet</Link> : <button className="text-button" aria-label={`Remove ${m.name}`} onClick={() => setRemoving(m)}>Remove</button>}</li>;
         })}</ul>
         {removing && <div className="confirm" role="group" aria-label={`Remove ${removing.name}`}><strong>Remove {removing.name}?</strong><p>Their jobs go back on the fridge for anyone. The invite link changes too, so an old copy will not let them back in.</p>
           <button className="button" onClick={async () => { if (await act(() => api(`/members/${removing.id}`, 'DELETE'))) { say(`${removing.name} was removed.`); setRemoving(null); } }}>Remove {removing.name}</button>
           <button className="text-button" onClick={() => setRemoving(null)}>Keep {removing.name}</button></div>}
         {members.length < MAGNETS.length ? <button className="button light" onClick={invite}>Invite someone</button> : <p>Every magnet is taken, so the fridge is full.</p>}
         <PhoneMessages />
-        <div className="setting"><div><strong id="roundup">Sunday round-up</strong><span>Every Sunday, everyone with messages on gets the open jobs.</span></div>
+        <div className="setting"><div><strong id="roundup">Daily reminder</strong><span>Once a day, everyone with notifications on hears about jobs still waiting.</span></div>
           <button className="switch" role="switch" aria-checked={family.roundup} aria-labelledby="roundup" onClick={() => act(() => api('/family', 'PATCH', { roundup: !family.roundup }))}><span /></button></div>
         {renewing ? <div className="confirm" role="group" aria-label="Make a new invite link"><strong>Make a new invite link?</strong><p>The old one stops working. If a stranger may have used it, sign out the other phones too. Your family then needs the new link to get back in.</p>
           <button className="button" onClick={() => renew(false)}>New link only</button>

@@ -1,26 +1,33 @@
 import { expect, it, vi } from 'vitest';
 import { setRoundup } from '@/lib/family';
 import { addJob } from '@/lib/jobs';
-import { phoneTeller, pushKeys, roundupText, sendRoundup, subscribe } from '@/lib/push';
+import { phoneTeller, pushKeys, reminderText, sendReminders, subscribe } from '@/lib/push';
 import { sendNotification } from 'web-push';
 import { household } from './helpers';
 
 vi.mock('web-push', async (load) => ({ ...await load<typeof import('web-push')>(), sendNotification: vi.fn() }));
-const again = (db: Awaited<ReturnType<typeof household>>['db']) => db.query('UPDATE families SET roundup_sent_at = NULL');
+const yesterday = (db: Awaited<ReturnType<typeof household>>['db']) => db.query(`UPDATE families SET roundup_sent_at = now() - interval '1 day'`);
 
-it('sends the round-up only where it is on and there is something to do', async () => {
+it('reminds people once a day, only where it is on and there is something to do', async () => {
   const { db, mum, dad } = await household();
   const tell = vi.fn(async () => {});
-  expect(await sendRoundup(db, tell)).toBe(0);
-  await again(db);
+  expect(await sendReminders(db, tell)).toBe(0);
+  await yesterday(db);
   await addJob(db, mum, { title: 'Tap', room: 'Kitchen', assigneeId: dad.id });
-  expect(await sendRoundup(db, tell)).toBe(1);
-  expect(tell).toHaveBeenCalledWith(dad.id, { title: 'Sunday round-up', body: 'Still on the fridge: 1 for you.', url: '/mine' });
-  expect(await sendRoundup(db, tell)).toBe(0); // already sent this week
-  await again(db);
+  await addJob(db, mum, { title: 'Bins', room: 'Kitchen', assigneeId: dad.id, dueDate: '2026-12-30' });
+  expect(await sendReminders(db, tell)).toBe(1);
+  expect(tell).toHaveBeenCalledWith(dad.id, { title: '2 jobs are waiting for you', body: 'Bins, Tap.', url: '/mine' });
+  expect(await sendReminders(db, tell)).toBe(0); // already sent today
+  await yesterday(db);
+  expect(await sendReminders(db, tell)).toBe(1);
+  await yesterday(db);
   await setRoundup(db, mum, false);
-  expect(await sendRoundup(db, tell)).toBe(0);
-  expect(roundupText(2, 1)).toBe('Still on the fridge: 2 for you, 1 that needs someone.');
+  expect(await sendReminders(db, tell)).toBe(0);
+});
+it('words the reminder', () => {
+  expect(reminderText([], 0)).toBeNull();
+  expect(reminderText([], 1)).toEqual({ title: '1 job needs someone', body: 'Can you take one?' });
+  expect(reminderText(['A', 'B', 'C', 'D', 'E'], 2)).toEqual({ title: '5 jobs are waiting for you', body: 'A, B, C and 2 more. Also, 2 jobs need someone.' });
 });
 it('accepts only real push services', async () => {
   const { db, mum } = await household();
@@ -45,9 +52,10 @@ it('confirms a new phone, reaches it, and forgets it once it is gone', async () 
   expect(send).not.toHaveBeenCalled();
   await subscribe(db, mum, { subscription, confirm: true });
   expect(send).toHaveBeenCalledTimes(1);
+  expect(send.mock.calls[0][2]?.urgency).toBe('high');
   expect(send.mock.calls[0][2]?.vapidDetails).toMatchObject(await pushKeys(db));
   send.mockRejectedValue({ statusCode: 410 });
+  await expect(subscribe(db, mum, { subscription, confirm: true })).rejects.toMatchObject({ status: 502 });
   await phoneTeller(db)(mum.id, { title: 'x', body: 'y', url: '/' });
-  await phoneTeller(db)(mum.id, { title: 'x', body: 'y', url: '/' });
-  expect(send).toHaveBeenCalledTimes(2);
+  expect(send).toHaveBeenCalledTimes(2); // the phone was forgotten after the first failure
 });

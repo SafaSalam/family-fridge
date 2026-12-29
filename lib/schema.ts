@@ -67,5 +67,7 @@ CREATE TABLE IF NOT EXISTS settings (
   value jsonb NOT NULL
 );
 ALTER TABLE families ADD COLUMN IF NOT EXISTS roundup_sent_at timestamptz;
+ALTER TABLE members ADD COLUMN IF NOT EXISTS emote text NOT NULL DEFAULT '';
+ALTER TABLE jobs ADD COLUMN IF NOT EXISTS done_by uuid REFERENCES members(id) ON DELETE SET NULL;
 COMMIT;
 `;

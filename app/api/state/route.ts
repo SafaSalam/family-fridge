@@ -9,5 +9,5 @@ export const GET = member(async ({ db, me }): Promise<FridgeState> => {
     db.query<FridgeState['family']>('SELECT name, invite_code AS "inviteCode", roundup FROM families WHERE id = $1', [me.familyId]),
     listMembers(db, me.familyId), listJobs(db, me.familyId), listNudges(db, me), pushKeys(db),
   ]);
-  return { family, me: { id: me.id, name: me.name, magnet: me.magnet }, members, jobs, nudges, pushKey: publicKey };
+  return { family, me: { id: me.id, name: me.name, magnet: me.magnet, emote: me.emote }, members, jobs, nudges, pushKey: publicKey };
 });

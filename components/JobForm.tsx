@@ -50,7 +50,7 @@ export function JobForm({ job }: { job?: Job }) {
     <form className="form" onSubmit={save}>
       <div className="form-body">
         <div className="note note-form">
-          <span className="note-magnet"><Magnet kind={chosen?.magnet ?? 'nobody'} size={60} /></span>
+          <span className="note-magnet"><Magnet kind={chosen?.magnet ?? 'nobody'} emote={chosen?.emote} size={60} /></span>
           <label htmlFor="title">What needs doing?</label>
           <input id="title" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={80} placeholder="Fix the loose stair rail" autoComplete="off" />
           {shown && <div className="photo-preview"><img src={shown} alt="Photo of the job" /></div>}
