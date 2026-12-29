@@ -27,7 +27,7 @@ export async function pushKeys(db: Db): Promise<Keys> {
 }
 
 /** Only real push services, so a made-up subscription cannot point our server somewhere else. */
-const SERVICES = /(^|\.)(googleapis\.com|push\.services\.mozilla\.com|push\.apple\.com|notify\.windows\.com)$/;
+const SERVICES = /(^|\.)(googleapis\.com|push\.services\.mozilla\.com|google\.com|push\.apple\.com|notify\.windows\.com)$/;
 
 /** Saves this phone. With confirm, sends it a first message so the person sees that it works. */
 export async function subscribe(db: Db, me: Me, input: Record<string, unknown>) {
@@ -41,25 +41,31 @@ export async function subscribe(db: Db, me: Me, input: Record<string, unknown>) 
   await db.query(
     `INSERT INTO push_subscriptions (endpoint, member_id, subscription) VALUES ($1, $2, $3)
      ON CONFLICT (endpoint) DO UPDATE SET member_id = $2, subscription = $3`, [clean.endpoint, me.id, JSON.stringify(clean)]);
-  if (input.confirm === true) await deliver(db, [clean], { title: 'Messages are on', body: `${me.name}, this is how the fridge will reach you.`, url: '/' });
+  if (input.confirm === true && !await deliver(db, [clean], { title: 'Messages are on', body: `${me.name}, this is how the fridge will reach you.`, url: '/' })) {
+    throw new Problem(502, 'The test message could not be sent. Switch messages off and on again.');
+  }
 }
 export async function unsubscribe(db: Db, endpoint: unknown) {
   await db.query('DELETE FROM push_subscriptions WHERE endpoint = $1', [String(endpoint ?? '')]);
 }
 
-/** Never throws, so a phone that cannot be reached does not undo the change that caused the message. */
-async function deliver(db: Db, subs: Subscription[], message: Message) {
-  if (!subs.length) return;
+/** Says how many phones were reached. Never throws, so an unreachable phone does not undo the change that caused the message. */
+async function deliver(db: Db, subs: Subscription[], message: Message): Promise<number> {
+  if (!subs.length) return 0;
   try {
     const webpush = await import('web-push');
     const vapidDetails = { subject: process.env.VAPID_SUBJECT || 'https://github.com/SafaSalam/family-fridge', ...await pushKeys(db) };
-    await Promise.all(subs.map((s) => webpush.sendNotification(s, JSON.stringify(message), { vapidDetails, TTL: 86400, timeout: 5000 }).catch(async (error) => {
+    // High urgency, because a sleeping phone holds back anything less until it is next picked up.
+    const sent = await Promise.all(subs.map((s) => webpush.sendNotification(s, JSON.stringify(message), { vapidDetails, TTL: 86400, timeout: 5000, urgency: 'high' }).then(() => true, async (error) => {
       // 404 and 410 mean the phone has turned messages off.
       if (error?.statusCode === 404 || error?.statusCode === 410) await unsubscribe(db, s.endpoint);
       else console.error('Push failed', error?.statusCode ?? error?.message);
+      return false;
     })));
+    return sent.filter(Boolean).length;
   } catch (error) {
     console.error('Push failed', error);
+    return 0;
   }
 }
 /** Sends to every phone the person has turned on. */
@@ -70,22 +76,26 @@ export function phoneTeller(db: Db): Tell {
   };
 }
 
-export function roundupText(mine: number, free: number): string | null {
-  const parts = [mine ? `${mine} for you` : '', free ? `${free} that ${free === 1 ? 'needs' : 'need'} someone` : ''].filter(Boolean);
-  return parts.length ? `Still on the fridge: ${parts.join(', ')}.` : null;
+/** What the daily reminder says, or null when there is nothing to do. */
+export function reminderText(mine: string[], free: number): Pick<Message, 'title' | 'body'> | null {
+  const needs = `${free} ${free === 1 ? 'job needs' : 'jobs need'} someone`;
+  if (!mine.length) return free ? { title: needs, body: 'Can you take one?' } : null;
+  const shown = mine.slice(0, 3).join(', ') + (mine.length > 3 ? ` and ${mine.length - 3} more` : '');
+  return { title: `${mine.length} ${mine.length === 1 ? 'job is' : 'jobs are'} waiting for you`, body: free ? `${shown}. Also, ${needs}.` : `${shown}.` };
 }
-/** Goes to each family at most once every few days, so asking twice is harmless. */
-export async function sendRoundup(db: Db, tell: Tell): Promise<number> {
+/** Goes to each family at most once per UTC day, so asking twice is harmless. */
+export async function sendReminders(db: Db, tell: Tell): Promise<number> {
   const families = await db.query<{ id: string }>(
-    `UPDATE families SET roundup_sent_at = now() WHERE roundup AND (roundup_sent_at IS NULL OR roundup_sent_at < now() - interval '3 days') RETURNING id`);
-  const rows = await db.query<{ id: string; mine: number; free: number }>(
+    `UPDATE families SET roundup_sent_at = now()
+     WHERE roundup AND (roundup_sent_at IS NULL OR (roundup_sent_at AT TIME ZONE 'UTC')::date < (now() AT TIME ZONE 'UTC')::date) RETURNING id`);
+  const rows = await db.query<{ id: string; mine: string[]; free: number }>(
     `SELECT m.id,
-       (SELECT count(*)::int FROM jobs j WHERE j.assignee_id = m.id AND j.status <> 'done') AS mine,
+       ARRAY(SELECT j.title FROM jobs j WHERE j.assignee_id = m.id AND j.status <> 'done' ORDER BY j.due_date NULLS LAST, j.created_at) AS mine,
        (SELECT count(*)::int FROM jobs j WHERE j.family_id = m.family_id AND j.assignee_id IS NULL AND j.status <> 'done') AS free
      FROM members m WHERE m.family_id = ANY($1::uuid[])`, [families.map((f) => f.id)]);
   const messages = rows.flatMap((row) => {
-    const body = roundupText(row.mine, row.free);
-    return body ? [tell(row.id, { title: 'Sunday round-up', body, url: '/mine' })] : [];
+    const text = reminderText(row.mine, row.free);
+    return text ? [tell(row.id, { ...text, url: '/mine' })] : [];
   });
   await Promise.all(messages);
   return messages.length;
