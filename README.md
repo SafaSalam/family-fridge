@@ -33,7 +33,7 @@ The family needs one address to share, so host it. With Vercel:
 
 Nothing to set up. The fridge asks each person to turn them on, and sends a test message to show it works. The switch is also under **Family > Notifications on this phone**. iPhones only allow this after Add to Home Screen, on iOS 16.4 or later.
 
-The daily reminder goes out between 13:00 and 14:00 UTC. Change the hour in `vercel.json`. Vercel's free plan allows one run a day, at some point within that hour.
+The daily reminder goes out between 10 and 11am Pakistan time (05:00 to 06:00 UTC). Change the hour in `vercel.json`, which is in UTC. Vercel's free plan allows one run a day, at some point within that hour.
 
 ## Good to know
 
