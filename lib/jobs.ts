@@ -131,7 +131,9 @@ export async function setStatus(db: Db, me: Me, jobId: string, input: Record<str
 }
 
 export async function removeJob(db: Db, me: Me, jobId: string) {
-  await getJob(db, me, jobId);
+  const { createdBy } = await getJob(db, me, jobId);
+  // createdBy is empty once that person has left the family. Someone still has to be able to tidy up.
+  if (createdBy && createdBy !== me.id) throw new Problem(403, `Only ${(await relative(db, me, createdBy)).name} can throw this away, because they added it.`);
   await db.query('DELETE FROM jobs WHERE id = $1', [jobId]);
 }
 
