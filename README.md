@@ -7,6 +7,13 @@
 
 A shared list of jobs around the house, so repairs and chores stop getting forgotten. Every job is a note on the fridge, held up by the magnet of whoever is doing it. Notes turn yellow the longer they wait.
 
+<p>
+  <img src="docs/screenshots/fridge.jpg" width="240" alt="Jobs held on the fridge by fruit magnets">
+  <img src="docs/screenshots/add-a-job.jpg" width="240" alt="Adding a job">
+</p>
+
+<sub>Sample jobs.</sub>
+
 - Anyone in the family can add a job, with a place, a date, a photo and who should do it
 - Jobs nobody has taken say "Needs someone", and anyone can tap "I'll do it"
 - Each job is To do, Doing, Stuck or Done, with a history of who did what
