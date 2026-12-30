@@ -1,5 +1,10 @@
 # Family fridge
 
+[![Live demo](https://img.shields.io/badge/Live%20demo-2EA44F)](https://family-fridge-eight.vercel.app)
+![Next.js](https://img.shields.io/badge/Next.js-000000?logo=nextdotjs&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?logo=postgresql&logoColor=white)
+
 A shared list of jobs around the house, so repairs and chores stop getting forgotten. Every job is a note on the fridge, held up by the magnet of whoever is doing it. Notes turn yellow the longer they wait.
 
 - Anyone in the family can add a job, with a place, a date, a photo and who should do it
